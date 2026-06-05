@@ -1,5 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { margin:0; background:black; overflow:hidden; color:white; }
+    iframe { width:100vw; height:100vh; border:none; }
+
+    #queue {
+      position:absolute;
+      top:10px;
+      left:10px;
+      background:rgba(0,0,0,0.6);
+      padding:10px;
+      font-family:Arial;
+      font-size:14px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="queue">Loading...</div>
+<iframe id="player"></iframe>
+
 <script>
 const REPO = "50ksubsnovideoslol-wq/sleep-stream-video";
+
+function getVideoId(text) {
+  return text.trim();
+}
 
 async function getQueue() {
   const res = await fetch(`https://api.github.com/repos/${REPO}/issues`);
@@ -7,26 +34,42 @@ async function getQueue() {
 
   return data
     .filter(i => !i.pull_request)
-    .map(i => i.body.trim());
+    .map(i => ({
+      id: i.number,
+      video: getVideoId(i.body)
+    }));
 }
 
-async function loop() {
+// OPTIONAL: close issue after playing (needs token if you want full automation)
+async function playLoop() {
   const queue = await getQueue();
 
+  const q = document.getElementById("queue");
+  q.innerHTML =
+    "<b>Queue:</b><br>" +
+    queue.map((v,i)=>`${i+1}. ${v.video}`).join("<br>");
+
   if (queue.length === 0) {
-    setTimeout(loop, 3000);
+    setTimeout(playLoop, 5000);
     return;
   }
 
-  const videoId = queue[0];
+  const current = queue[0];
+  const player = document.getElementById("player");
 
-  document.getElementById("player").src =
-    `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`;
+  player.src =
+    `https://www.youtube.com/embed/${current.video}?autoplay=1&mute=1`;
+
+  const time = 10000 + Math.random() * 10000; // 10–20 sec
 
   setTimeout(() => {
-    loop();
-  }, 15000); // 10–20 sec
+    player.src = "";
+    setTimeout(playLoop, 1500);
+  }, time);
 }
 
-loop();
+playLoop();
 </script>
+
+</body>
+</html>
