@@ -2,8 +2,19 @@
 <html>
 <head>
   <style>
-    body { margin:0; background:black; overflow:hidden; color:white; }
-    iframe { width:100vw; height:100vh; border:none; }
+    body {
+      margin:0;
+      background:black;
+      overflow:hidden;
+      color:white;
+      font-family:Arial;
+    }
+
+    iframe {
+      width:100vw;
+      height:100vh;
+      border:none;
+    }
 
     #queue {
       position:absolute;
@@ -11,8 +22,8 @@
       left:10px;
       background:rgba(0,0,0,0.6);
       padding:10px;
-      font-family:Arial;
       font-size:14px;
+      z-index:10;
     }
 
     #overlayClick {
@@ -21,47 +32,65 @@
       height:100%;
       top:0;
       left:0;
-      background:transparent;
       z-index:999;
+      background:transparent;
     }
   </style>
 </head>
 <body>
 
-<div id="queue">Loading...</div>
+<div id="queue">Loading queue...</div>
 <div id="overlayClick"></div>
 
-<!-- 🔊 IMPORTANT FIX: allow autoplay -->
+<!-- IMPORTANT: allow autoplay -->
 <iframe id="player" allow="autoplay"></iframe>
 
 <script>
+
 const REPO = "50ksubsnovideoslol-wq/sleep-stream-video";
 
-function getVideoId(text) {
-  return text.trim();
+// 🔥 Extract ONLY YouTube ID properly
+function extractVideoId(text) {
+  if (!text) return null;
+
+  text = text.trim();
+
+  // full youtube link
+  const match = text.match(/(?:youtu\.be\/|youtube\.com\/.*v=)([^&\n?]+)/);
+  if (match) return match[1];
+
+  // already just ID
+  if (text.length > 5 && !text.includes("http")) return text;
+
+  return null;
 }
 
 async function getQueue() {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/issues`);
+
+    if (!res.ok) throw new Error("GitHub API error");
+
     const data = await res.json();
 
-    return data
+    const videos = data
       .filter(i => !i.pull_request)
-      .map(i => ({
-        id: i.number,
-        video: getVideoId(i.body)
-      }));
-  } catch (e) {
-    console.log("Queue error:", e);
+      .map(i => extractVideoId(i.body))
+      .filter(v => v !== null);
+
+    console.log("QUEUE RAW DATA:", data);
+    console.log("EXTRACTED VIDEOS:", videos);
+
+    return videos;
+
+  } catch (err) {
+    console.log("QUEUE FAILED:", err);
     return [];
   }
 }
 
-// 🔓 unlock audio session (important for OBS/browser rules)
-let unlocked = false;
+// 🔓 unlock audio session (OBS/browser safety)
 document.getElementById("overlayClick").addEventListener("click", () => {
-  unlocked = true;
   console.log("Audio unlocked");
 });
 
@@ -70,33 +99,34 @@ async function playLoop() {
 
   const q = document.getElementById("queue");
 
-  if (!queue.length) {
-    q.innerHTML = "No videos in queue...";
+  if (!queue || queue.length === 0) {
+    q.innerHTML = "❌ No videos in queue";
     setTimeout(playLoop, 3000);
     return;
   }
 
   q.innerHTML =
     "<b>Queue:</b><br>" +
-    queue.map((v,i)=>`${i+1}. ${v.video}`).join("<br>");
+    queue.map((v,i)=>`${i+1}. ${v}`).join("<br>");
 
-  const current = queue[0].video;
+  const videoId = queue[0];
   const player = document.getElementById("player");
 
-  // 🔊 FULL AUDIO ENABLED VERSION
+  // 🔊 SOUND ENABLED (no mute)
   player.src =
-    `https://www.youtube.com/embed/${current}` +
-    `?autoplay=1&controls=0&rel=0&modestbranding=1&enablejsapi=1`;
+    `https://www.youtube.com/embed/${videoId}` +
+    `?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1`;
 
-  const time = 10000 + Math.random() * 10000;
+  const duration = 10000 + Math.random() * 10000;
 
   setTimeout(() => {
     player.src = "";
     setTimeout(playLoop, 1500);
-  }, time);
+  }, duration);
 }
 
 playLoop();
+
 </script>
 
 </body>
