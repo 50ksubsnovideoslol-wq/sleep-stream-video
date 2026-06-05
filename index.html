@@ -14,11 +14,22 @@
       font-family:Arial;
       font-size:14px;
     }
+
+    #overlayClick {
+      position:absolute;
+      width:100%;
+      height:100%;
+      top:0;
+      left:0;
+      background:transparent;
+      z-index:999;
+    }
   </style>
 </head>
 <body>
 
 <div id="queue">Loading...</div>
+<div id="overlayClick"></div>
 <iframe id="player"></iframe>
 
 <script>
@@ -40,7 +51,11 @@ async function getQueue() {
     }));
 }
 
-// OPTIONAL: close issue after playing (needs token if you want full automation)
+// 🔥 REQUIRED: unlock audio in browser/OBS
+document.getElementById("overlayClick").addEventListener("click", () => {
+  console.log("Audio unlocked");
+});
+
 async function playLoop() {
   const queue = await getQueue();
 
@@ -57,10 +72,12 @@ async function playLoop() {
   const current = queue[0];
   const player = document.getElementById("player");
 
+  // 🔊 SOUND ENABLED HERE
   player.src =
-    `https://www.youtube.com/embed/${current.video}?autoplay=1&mute=1`;
+    `https://www.youtube.com/embed/${current.video}` +
+    `?autoplay=1&controls=0&rel=0&modestbranding=1`;
 
-  const time = 10000 + Math.random() * 10000; // 10–20 sec
+  const time = 10000 + Math.random() * 10000;
 
   setTimeout(() => {
     player.src = "";
