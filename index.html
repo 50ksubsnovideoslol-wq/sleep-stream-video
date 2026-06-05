@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { margin:0; background:black; overflow:hidden; }
+    iframe { width:100vw; height:100vh; border:none; }
+    #queue {
+      position:absolute;
+      top:10px;
+      left:10px;
+      background:rgba(0,0,0,0.6);
+      padding:10px;
+      font-size:14px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="queue">Loading...</div>
+<iframe id="player"></iframe>
+
+<script>
+const REPO = "YOURNAME/YOURREPO";
+
+function extractVideoId(text) {
+  const reg = /(?:youtube\.com\/.*v=|youtu\.be\/)?([^&\n]+)/;
+  return text.trim();
+}
+
+async function getQueue() {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/issues`);
+  const data = await res.json();
+
+  return data
+    .filter(i => !i.pull_request)
+    .map(i => ({
+      id: i.number,
+      video: i.body.trim()
+    }));
+}
+
+async function loop() {
+  const queue = await getQueue();
+
+  const qDiv = document.getElementById("queue");
+  qDiv.innerHTML =
+    "<b>Queue:</b><br>" +
+    queue.map((v,i)=>`${i+1}. ${v.video}`).join("<br>");
+
+  if (queue.length === 0) {
+    setTimeout(loop, 5000);
+    return;
+  }
+
+  const current = queue[0];
+  const player = document.getElementById("player");
+
+  player.src =
+    `https://www.youtube.com/embed/${current.video}?autoplay=1&mute=1`;
+
+  const time = 10000 + Math.random() * 10000;
+
+  setTimeout(() => {
+    player.src = "";
+    setTimeout(loop, 2000);
+  }, time);
+}
+
+loop();
+</script>
+
+</body>
+</html>
