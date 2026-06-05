@@ -30,7 +30,9 @@
 
 <div id="queue">Loading...</div>
 <div id="overlayClick"></div>
-<iframe id="player"></iframe>
+
+<!-- 🔊 IMPORTANT FIX: allow autoplay -->
+<iframe id="player" allow="autoplay"></iframe>
 
 <script>
 const REPO = "50ksubsnovideoslol-wq/sleep-stream-video";
@@ -40,19 +42,26 @@ function getVideoId(text) {
 }
 
 async function getQueue() {
-  const res = await fetch(`https://api.github.com/repos/${REPO}/issues`);
-  const data = await res.json();
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/issues`);
+    const data = await res.json();
 
-  return data
-    .filter(i => !i.pull_request)
-    .map(i => ({
-      id: i.number,
-      video: getVideoId(i.body)
-    }));
+    return data
+      .filter(i => !i.pull_request)
+      .map(i => ({
+        id: i.number,
+        video: getVideoId(i.body)
+      }));
+  } catch (e) {
+    console.log("Queue error:", e);
+    return [];
+  }
 }
 
-// 🔥 REQUIRED: unlock audio in browser/OBS
+// 🔓 unlock audio session (important for OBS/browser rules)
+let unlocked = false;
 document.getElementById("overlayClick").addEventListener("click", () => {
+  unlocked = true;
   console.log("Audio unlocked");
 });
 
@@ -60,22 +69,24 @@ async function playLoop() {
   const queue = await getQueue();
 
   const q = document.getElementById("queue");
+
+  if (!queue.length) {
+    q.innerHTML = "No videos in queue...";
+    setTimeout(playLoop, 3000);
+    return;
+  }
+
   q.innerHTML =
     "<b>Queue:</b><br>" +
     queue.map((v,i)=>`${i+1}. ${v.video}`).join("<br>");
 
-  if (queue.length === 0) {
-    setTimeout(playLoop, 5000);
-    return;
-  }
-
-  const current = queue[0];
+  const current = queue[0].video;
   const player = document.getElementById("player");
 
-  // 🔊 SOUND ENABLED HERE
+  // 🔊 FULL AUDIO ENABLED VERSION
   player.src =
-    `https://www.youtube.com/embed/${current.video}` +
-    `?autoplay=1&controls=0&rel=0&modestbranding=1`;
+    `https://www.youtube.com/embed/${current}` +
+    `?autoplay=1&controls=0&rel=0&modestbranding=1&enablejsapi=1`;
 
   const time = 10000 + Math.random() * 10000;
 
